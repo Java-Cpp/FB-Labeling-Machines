@@ -3365,8 +3365,10 @@ public final class Db {
         v.put("compat_note", compatNote == null ? "" : compatNote.trim());
         v.put("status", Schema.V_ACTIVE);
         if (pkg != null) {
+            // V15.31：package_path 存服务端 fileId（附件下载走 /app/file/{fileId}），
+            // 不再存本机路径 —— 本机路径换一台 PDA 打不开。本机原件仍由 AttachmentHelper 归档。
             v.put("package_name", pkg.name);
-            v.put("package_path", pkg.path);
+            v.put("package_path", pkg.fileId == null ? "" : pkg.fileId);
             v.put("package_mime", pkg.mime);
             v.put("package_size", pkg.size);
             v.put("package_sha256", pkg.sha256);
@@ -3390,6 +3392,17 @@ public final class Db {
             enqueue("software_version", oldId, "UPDATE", v);
         }
         return id;
+    }
+
+    /**
+     * 版本包的服务端文件号（V15.31）。package_path 存的是 fileId（UUID，不带路径分隔符）；
+     * 老数据里可能存的是本机路径，这种拿不到 fileId，返回空串（下载时再提示）。
+     */
+    public static String versionPackageFileId(Map<String, String> v) {
+        String p = v == null ? "" : v.getOrDefault("package_path", "");
+        p = p == null ? "" : p.trim();
+        if (p.isEmpty() || p.contains("/") || p.contains("\\")) return "";
+        return p;
     }
 
     /** 只停用不删除：已写入设备档案的版本快照不受影响。 */

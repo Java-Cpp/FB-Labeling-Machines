@@ -11,22 +11,23 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * V4 软件版本库：系统里唯一可以「新增软件版本号」的入口。
+ * 软件版本库（V15.31）：放在「更多功能 · 目录与版本」，主管 / 总监维护，技术员只读。
  *
- * 规则（与用户确认一致）：
- *  · 版本条目由管理员（主管）上传登记，超级管理员（总监）也可维护；
- *  · 技术员只能查看，并在登记设备 / 部件版本 / 复机时从版本库里「选填」（可留空）；
- *  · 技术员不能自己输入版本号，也不能新增 / 编辑 / 停用版本条目；越权尝试写审计流水；
+ * 规则：
+ *  · 版本条目由管理员（主管）新增 / 编辑 / 停用，超级管理员（总监）也可维护；
+ *  · 技术员只能查看，不能新增 / 编辑 / 停用版本条目；越权尝试写审计流水；
  *  · 公开账户看不到版本库；
  *  · 版本只停用不删除，已写入设备档案的版本快照不受影响；
- *  · 版本包（程序包 / 刷机包 / 发布说明）归档到应用私有目录并记 SHA-256。
+ *  · 版本包随「＋ 新增版本」一起选、提交时真正上传到服务端（记录 fileId / SHA-256）；
+ *    任意设备可从条目里「下载版本包」（/app/file/{fileId}）。
  */
 public class VersionLibraryActivity extends Activity {
 
     private Ui.Screen screen;
     private boolean editable;
-    private AttachmentHelper.Info pendingPackage;
-    private TextView packageLabel;
+    /** 表单已填好、正在等用户选版本包文件；选完在 onActivityResult 里继续提交。 */
+    private org.json.JSONObject pendingMeta;
+    private Map<String, String> pendingOld;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -37,9 +38,9 @@ public class VersionLibraryActivity extends Activity {
         }
         editable = Session.can(Schema.OP_VERSION_MANAGE);
         screen = Ui.screen(this, "软件版本库",
-                editable ? "主管上传版本包，只停用不删除"
-                        : "技术员只读 · 只能在设备档案里选已有版本", true)
-                .crumb("首页 › 目录与版本 › 软件版本库");
+                editable ? "主管 / 总监维护版本与版本包，只停用不删除"
+                        : "只读 · 版本库由主管 / 总监维护", true)
+                .crumb("首页 › 更多功能 › 目录与版本 › 软件版本库");
     }
 
     @Override protected void onResume() {
@@ -50,26 +51,24 @@ public class VersionLibraryActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
+        if (req != AttachmentHelper.REQ_FILE) return;
         AttachmentHelper.Info info = AttachmentHelper.archive(this, req, result, data);
-        if (info == null) return;
-        pendingPackage = info;
-        if (packageLabel != null) {
-            packageLabel.setText("版本包已选择：" + info.name + "（"
-                    + AttachmentHelper.sizeText(info.size) + "）");
+        final org.json.JSONObject meta = pendingMeta;
+        final Map<String, String> old = pendingOld;
+        pendingMeta = null;
+        pendingOld = null;
+        if (info == null) return;     // 取消选包：回到列表，不保存
+        if (meta == null) {
+            Ui.toast(this, "登记信息已失效，请重新点「新增版本」");
+            return;
         }
-        Ui.toast(this, "版本包已归档，登记时会写入 SHA-256 校验和");
+        submitVersion(old, meta, info);
     }
 
     private void render() {
         Draft.setRefresh(this::render);   // 提交成功后就地刷新本页
         screen.body.removeAllViews();
         Db db = Db.get(this);
-
-        LinearLayout intro = Ui.card(this);
-        intro.addView(Ui.text(this,
-                "版本由主管在这里登记，技术员只能选填、不能自建。",
-                13, R.color.text_sub));
-        screen.body.addView(intro);
 
         List<Map<String, String>> all = db.softwareVersions(null, false);
         int active = 0;
@@ -81,35 +80,28 @@ public class VersionLibraryActivity extends Activity {
         stat.addView(Ui.section(this, "版本库概览"));
         stat.addView(Ui.text(this, "共 " + all.size() + " 个版本 · 启用 " + active
                 + " 个 · 停用 " + (all.size() - active) + " 个", 15, R.color.text_main));
+        stat.addView(Ui.text(this,
+                "版本包会随版本一起上传到服务器，任何设备都能在下面条目里下载。",
+                11, R.color.text_sub));
         screen.body.addView(stat);
 
         if (editable) {
             LinearLayout actions = Ui.card(this);
             actions.addView(Ui.section(this, "主管操作"));
             LinearLayout r1 = Ui.buttonRow(this);
-            r1.addView(Ui.button(this, "选择版本包文件（可选）", R.color.brand_pale, R.color.brand,
-                    v -> AttachmentHelper.pickFile(this, "*/*", AttachmentHelper.REQ_FILE)));
-            r1.addView(Ui.button(this, "＋ 上传登记软件版本", R.color.brand, R.color.surface,
-                    v -> edit(null)));
+            r1.addView(Ui.button(this, "＋ 新增版本", R.color.brand, R.color.surface,
+                    v -> addNew()));
             actions.addView(r1);
-            packageLabel = Ui.text(this, pendingPackage == null
-                    ? "尚未选择版本包（程序包 / 刷机包 / 发布说明均可）"
-                    : "版本包已选择：" + pendingPackage.name + "（"
-                    + AttachmentHelper.sizeText(pendingPackage.size) + "）",
-                    12, R.color.text_sub);
-            actions.addView(packageLabel);
+            actions.addView(Ui.text(this,
+                    "填写版本信息后可选上传版本包（程序包 / 刷机包等）；不传包也可以只登记版本号。",
+                    11, R.color.text_sub));
             screen.body.addView(actions);
         } else {
             LinearLayout readonly = Ui.card(this);
-            readonly.addView(Ui.section(this, "技术员权限边界"));
-            readonly.addView(Ui.text(this, "新增 / 编辑 / 停用版本请找主管。", 13, R.color.text_sub));
-            LinearLayout row = Ui.buttonRow(this);
-            row.addView(Ui.button(this, "尝试登记新版本（演示越权拦截）",
-                    R.color.warn_pale, R.color.warn, v -> {
-                        if (Session.guard(this, Schema.OP_VERSION_MANAGE)) edit(null);
-                        else Ui.toast(this, "仅主管 / 总监可上传登记版本，本次尝试已记入审计流水");
-                    }));
-            readonly.addView(row);
+            readonly.addView(Ui.section(this, "权限说明"));
+            readonly.addView(Ui.text(this,
+                    "版本库由主管 / 总监维护，当前账号只读：可以查看版本、下载版本包，不能新增 / 编辑 / 停用。",
+                    13, R.color.text_sub));
             screen.body.addView(readonly);
         }
 
@@ -122,7 +114,7 @@ public class VersionLibraryActivity extends Activity {
             group.addView(Ui.section(this, Schema.componentLabel(cat) + "（" + list.size() + "）"));
             if (list.isEmpty()) {
                 group.addView(Ui.text(this, "该类别暂无登记版本"
-                                + (editable ? "，点上方「上传登记软件版本」新增。" : "，请联系主管登记。"),
+                                + (editable ? "，点上方「新增版本」新增。" : "，请联系主管登记。"),
                         12, R.color.text_sub));
             } else {
                 for (Map<String, String> v : list) group.addView(versionCard(v));
@@ -132,11 +124,8 @@ public class VersionLibraryActivity extends Activity {
 
         LinearLayout nav = Ui.card(this);
         LinearLayout r2 = Ui.buttonRow(this);
-        r2.addView(Ui.button(this, "返回首页", R.color.brand_pale, R.color.brand,
-                v -> {
-                    startActivity(Ui.top(this, MainActivity.class));
-                    finish();
-                }));
+        r2.addView(Ui.button(this, "返回", R.color.brand_pale, R.color.brand,
+                v -> finish()));
         if (Session.isSuper()) {
             r2.addView(Ui.button(this, "部件型号库 / 兼容规则", R.color.warn_pale, R.color.warn,
                     v -> startActivity(Ui.top(this, CatalogActivity.class))));
@@ -171,6 +160,12 @@ public class VersionLibraryActivity extends Activity {
         Ui.kv(c, this, "登记人", v.getOrDefault("created_by", "") + " / "
                 + Schema.roleLabel(v.get("created_by_role")));
         Ui.kv(c, this, "登记时间", Db.fmt(v.get("created_at")));
+        if (!pkg.isEmpty()) {
+            LinearLayout drow = Ui.buttonRow(this);
+            drow.addView(Ui.button(this, "下载版本包", R.color.brand_pale, R.color.brand,
+                    x -> downloadPackage(v)));
+            c.addView(drow);
+        }
         if (editable) {
             final String id = v.get("version_id");
             LinearLayout row = Ui.buttonRow(this);
@@ -197,11 +192,46 @@ public class VersionLibraryActivity extends Activity {
         return c;
     }
 
-    private void edit(Map<String, String> old) {
-        if (!Session.guard(this, Schema.OP_VERSION_MANAGE)) {
-            Ui.toast(this, "仅主管 / 总监可上传登记软件版本，已记入审计流水");
+    /** 下载版本包：按服务端 fileId 拉取；老数据只有本机路径时退回本机打开。 */
+    private void downloadPackage(Map<String, String> v) {
+        String name = v.getOrDefault("package_name", "");
+        String mime = v.getOrDefault("package_mime", "");
+        if (name.isEmpty()) {
+            Ui.toast(this, "这个版本没有上传版本包");
             return;
         }
+        String fileId = Db.versionPackageFileId(v);
+        if (!fileId.isEmpty()) {
+            RemoteFiles.open(this, fileId, name, mime);
+            return;
+        }
+        String path = v.getOrDefault("package_path", "");
+        java.io.File f = path.isEmpty() ? null : new java.io.File(path);
+        if (f != null && f.exists()) {
+            RemoteFiles.openLocal(this, f, name, mime);
+            return;
+        }
+        Ui.toast(this, "这个版本包只有登记信息，服务器上没有文件（请重新上传）");
+    }
+
+    private void addNew() {
+        if (!Session.guard(this, Schema.OP_VERSION_MANAGE)) {
+            Ui.toast(this, "仅主管 / 总监可新增版本，已记入审计流水");
+            return;
+        }
+        openForm(null);
+    }
+
+    private void edit(Map<String, String> old) {
+        if (!Session.guard(this, Schema.OP_VERSION_MANAGE)) {
+            Ui.toast(this, "仅主管 / 总监可编辑版本，已记入审计流水");
+            return;
+        }
+        openForm(old);
+    }
+
+    /** 新增 / 编辑共用一张表单；保存前再问一次要不要选版本包。 */
+    private void openForm(final Map<String, String> old) {
         String[] cats = new String[Schema.SOFTWARE_CATEGORIES.length];
         for (int i = 0; i < cats.length; i++) {
             cats[i] = Schema.componentLabel(Schema.SOFTWARE_CATEGORIES[i]);
@@ -210,7 +240,7 @@ public class VersionLibraryActivity extends Activity {
         for (int i = 0; i < types.length; i++) {
             types[i] = Schema.versionTypeLabel(Schema.VERSION_TYPES[i]);
         }
-        Ui.form(this, old == null ? "上传登记软件版本（主管）" : "编辑软件版本",
+        Ui.form(this, old == null ? "新增版本" : "编辑版本",
                 new Ui.Field[]{
                         Ui.Field.pick("category", "适用部件（五大核心部件）", cats,
                                 Schema.SOFTWARE_CATEGORIES,
@@ -238,20 +268,57 @@ public class VersionLibraryActivity extends Activity {
                         Ui.toast(this, "版本号不能为空");
                         return;
                     }
-                    org.json.JSONObject p = Draft.put(Draft.put(
+                    org.json.JSONObject meta = Draft.put(Draft.put(
                             Draft.put(Draft.put(Draft.put(Draft.put(Draft.put(Draft.json(),
                                     "id", old == null ? "" : old.get("version_id")),
                                     "category", r.get("category")), "model", r.get("model")),
-                                    "no", no), "type", r.get("version_type")),
+                                    "no", no.trim()), "type", r.get("version_type")),
                             "releaseDate", r.get("release_date")), "note", r.get("release_note"));
-                    Draft.put(p, "compatNote", r.get("compat_note"));
-                    Draft.put(p, "pkg", Draft.pack(old == null ? pendingPackage : null));
-                    Draft.action(this, Draft.PAGE_VERSIONS, "version.save",
-                            old == null ? Draft.token() : old.get("version_id"),
-                            (old == null ? "登记版本 " : "修改版本 ") + no,
-                            old == null ? "无" : old.getOrDefault("version_no", ""), no, p);
-                    pendingPackage = null;
-                    render();
+                    Draft.put(meta, "compatNote", r.get("compat_note"));
+                    askPackageThenSubmit(old, meta);
                 });
+    }
+
+    /**
+     * V15.31：把「登记新版本」和「上传版本包」合并成一次操作 ——
+     * 表单填完后在这里问是否顺手选版本包；选文件则 onActivityResult 回来继续提交，
+     * 不选则直接按“不带包”提交。编辑时也可以借这里更换版本包。
+     */
+    private void askPackageThenSubmit(final Map<String, String> old,
+                                      final org.json.JSONObject meta) {
+        final boolean hasPkg = old != null && !old.getOrDefault("package_name", "").isEmpty();
+        String[] labels;
+        String[] values = {"pick", "skip"};
+        if (old == null) {
+            labels = new String[]{"选择版本包文件（可选）", "先不上传，直接登记"};
+        } else if (hasPkg) {
+            labels = new String[]{"更换版本包文件", "保留原版本包，只保存信息"};
+        } else {
+            labels = new String[]{"上传版本包文件（可选）", "先不上传，只保存信息"};
+        }
+        Ui.select(this, old == null ? "新增版本 · 版本包（可选）" : "编辑版本 · 版本包",
+                labels, values, (val, label) -> {
+                    if ("pick".equals(val)) {
+                        pendingMeta = meta;
+                        pendingOld = old;
+                        AttachmentHelper.pickFile(this, "*/*", AttachmentHelper.REQ_FILE,
+                                "选择版本包");
+                    } else {
+                        submitVersion(old, meta, null);
+                    }
+                });
+    }
+
+    private void submitVersion(Map<String, String> old, org.json.JSONObject meta,
+                               AttachmentHelper.Info pkg) {
+        if (pkg != null) {
+            try { meta.put("pkg", Draft.pack(pkg)); } catch (Exception ignored) {}
+        }
+        String no = meta.optString("no", "");
+        Draft.action(this, Draft.PAGE_VERSIONS, "version.save",
+                old == null ? Draft.token() : old.get("version_id"),
+                (old == null ? "新增版本 " : "修改版本 ") + no,
+                old == null ? "无" : old.getOrDefault("version_no", ""), no, meta);
+        render();
     }
 }

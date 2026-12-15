@@ -30,6 +30,8 @@ public final class AttachmentHelper {
         public String mime = "";
         public long size;
         public String sha256 = "";
+        /** V15.31：上传到服务端后的文件号（版本包等需要下载的文件用） */
+        public String fileId = "";
     }
 
     private static Uri pendingPhotoUri;

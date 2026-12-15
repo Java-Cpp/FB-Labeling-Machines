@@ -92,7 +92,9 @@ final class RemoteFiles {
             Ui.zoomImage(a, f.getPath(), name, del);
             return;
         }
-        Uri uri = publish(a, f, m);
+        // 用原始文件名保存到「下载」，别让用户看到缓存里的 UUID 名（V15.31）
+        String safe = (name == null || name.trim().isEmpty()) ? f.getName() : name.trim();
+        Uri uri = publish(a, f, safe, m);
         if (uri == null) {
             Ui.toast(a, "已下载到 " + f.getPath() + "（系统里没有可直接打开的相册入口）");
             return;
@@ -103,14 +105,14 @@ final class RemoteFiles {
         try {
             a.startActivity(i);
         } catch (Exception e) {
-            Ui.toast(a, "没有能打开 " + m + " 的应用；文件在 " + f.getPath());
+            Ui.toast(a, "已保存到「下载 / FBHeader」：" + safe + "（没有能直接打开的应用）");
         }
     }
 
-    /** 把缓存文件登记进 MediaStore，返回可被别人读取的 content:// 地址。 */
-    private static Uri publish(Activity a, File f, String mime) {
+    /** 把缓存文件登记进 MediaStore，返回可被别人读取的 content:// 地址；显示名用原始文件名。 */
+    private static Uri publish(Activity a, File f, String displayName, String mime) {
         ContentValues v = new ContentValues();
-        v.put(MediaStore.MediaColumns.DISPLAY_NAME, f.getName());
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, displayName);
         v.put(MediaStore.MediaColumns.MIME_TYPE, mime.isEmpty() ? "application/octet-stream" : mime);
         v.put(MediaStore.MediaColumns.SIZE, f.length());
         Uri base;

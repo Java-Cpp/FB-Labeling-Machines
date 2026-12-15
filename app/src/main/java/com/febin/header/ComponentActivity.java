@@ -126,7 +126,7 @@ public class ComponentActivity extends Activity {
         comp.addView(foot);
         if (can && present < total) {
             // 引导语单独一行铺满，别和右边两个按钮挤在一起换行
-            comp.addView(Ui.text(this, "未登记的补型号；软件版本从下面「软件版本库」选填。",
+            comp.addView(Ui.text(this, "未登记的补型号；软件版本可点下方「版本库」查看。",
                     11, R.color.text_sub));
         }
         screen.body.addView(comp);
@@ -158,10 +158,9 @@ public class ComponentActivity extends Activity {
                 });
         screen.body.addView(h);
 
-        // ---------- ③ 软件版本库（与部件台账同页） ----------
-        renderVersionLibrary(db);
-
-        // ---------- ④ 导航：一行两个按钮 ----------
+        // ---------- ③ 导航：只留一个「版本库」查看 / 跳转入口 ----------
+        // V15.31：全局软件版本库已移到「更多功能 · 目录与版本」，这里不再整块铺开，
+        // 只保留一个跳转按钮（技术员也可进去只读查看 / 下载版本包）。
         LinearLayout nav = Ui.buttonRow(this);
         nav.addView(Ui.button(this, "返回设备档案", R.color.brand_pale, R.color.brand,
                 v -> {
@@ -169,13 +168,8 @@ public class ComponentActivity extends Activity {
                             .putExtra("device_id", deviceId));
                     finish();
                 }));
-        if (Session.isSuper()) {
-            nav.addView(Ui.button(this, "维护型号库 / 兼容规则", R.color.warn_pale,
-                    R.color.warn, v -> startActivity(Ui.top(this, CatalogActivity.class))));
-        } else {
-            nav.addView(Ui.button(this, "软件版本库 · 全部条目", R.color.brand_pale,
-                    R.color.brand, v -> startActivity(Ui.top(this, VersionLibraryActivity.class))));
-        }
+        nav.addView(Ui.button(this, "版本库", R.color.brand_pale, R.color.brand,
+                v -> startActivity(Ui.top(this, VersionLibraryActivity.class))));
         screen.body.addView(nav);
     }
 
@@ -254,74 +248,8 @@ public class ComponentActivity extends Activity {
         sb.append(k).append("　").append(v).append('\n');
     }
 
-    /** 版本库区块（主管登记 / 停用，技术员只读），与部件版本台账在同一页。 */
-    private void renderVersionLibrary(Db db) {
-        LinearLayout box = Ui.card(this);
-        box.addView(Ui.section(this, "软件版本库 · 主管登记 / 技术员选填"));
-        List<Map<String, String>> list = db.rows(
-                "SELECT * FROM software_version ORDER BY created_at DESC LIMIT 100");
-        if (list.isEmpty()) box.addView(Ui.text(this, "暂无版本条目", 12, R.color.text_sub));
-        for (Map<String, String> v : list) {
-            // V13.6：原来是「卡里再套一张卡」，两层边框很难看；改成一条浅底行
-            LinearLayout item = new LinearLayout(this);
-            item.setOrientation(LinearLayout.VERTICAL);
-            item.setBackground(Ui.round(this, Ui.color(this, R.color.window_bg),
-                    8, R.color.window_bg, 0));
-            item.setPadding(Ui.dp(this, 10), Ui.dp(this, 7), Ui.dp(this, 10), Ui.dp(this, 7));
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            ilp.bottomMargin = Ui.dp(this, 6);
-            item.setLayoutParams(ilp);
-
-            item.addView(Ui.text(this, Schema.componentLabel(v.get("category")) + " · "
-                    + v.getOrDefault("version_no", ""), 13, R.color.text_main));
-            item.addView(Ui.text(this, "型号 " + (v.getOrDefault("model", "").isEmpty()
-                    ? "通用" : v.get("model")) + " · "
-                    + Schema.versionTypeLabel(v.get("version_type")) + " · "
-                    + Schema.versionStatusLabel(v.get("status")) + " · 登记人 "
-                    + v.getOrDefault("created_by", ""), 11, R.color.text_sub));
-            if (Session.can(Schema.OP_VERSION_MANAGE)) {
-                final String vid = v.get("version_id");
-                final Map<String, String> row = v;
-                item.setOnClickListener(x -> Ui.select(this,
-                        row.getOrDefault("version_no", ""),
-                        new String[]{"停用该版本", "查看登记信息"},
-                        new String[]{"disable", "view"}, (op, label) -> {
-                            if ("disable".equals(op)) {
-                                org.json.JSONObject p = Draft.put(
-                                        Draft.put(Draft.json(), "versionId", vid),
-                                        "category", row.get("category"));
-                                Draft.action(this, Draft.PAGE_COMPONENT, "version.disable", vid,
-                                        "停用版本 " + row.getOrDefault("version_no", ""),
-                                        "启用中", "已停用", p);
-                                render();
-                            } else {
-                                Ui.info(this, row.getOrDefault("version_no", ""),
-                                        "类别 " + Schema.componentLabel(row.get("category"))
-                                                + "\n版本号 " + row.getOrDefault("version_no", "")
-                                                + "\n发布说明 " + row.getOrDefault("release_note", ""));
-                            }
-                        }));
-            }
-            box.addView(item);
-        }
-        if (Session.can(Schema.OP_VERSION_MANAGE)) {
-            LinearLayout row = Ui.buttonRow(this);
-            row.addView(Ui.button(this, "＋ 登记新版本", R.color.brand, R.color.surface,
-                    v -> addVersion()));
-            row.addView(Ui.button(this, "上传版本包", R.color.brand_pale, R.color.brand,
-                    v -> startActivity(Ui.top(this, VersionLibraryActivity.class))));
-            box.addView(row);
-        } else {
-            box.addView(Ui.text(this, "版本库由主管登记，技术员只读选填。",
-                    11, R.color.text_sub));
-        }
-        screen.body.addView(box);
-    }
-
-    /** 从首页进入（不带 deviceId）时，本页就是版本库入口，并选择设备继续维护部件版本。 */
+    /** 不带 deviceId 进入（更多功能 · 部件版本）：只选设备继续维护部件版本，不再铺全局版本库。 */
     private void renderVersionLibraryOnly(Db db) {
-        renderVersionLibrary(db);
         LinearLayout pick = Ui.card(this);
         pick.addView(Ui.section(this, "选择设备维护部件版本"));
         List<Map<String, String>> devs = db.rows(
@@ -353,38 +281,6 @@ public class ComponentActivity extends Activity {
             pick.addView(item);
         }
         screen.body.addView(pick);
-    }
-
-    private void addVersion() {
-        String[] cats = Schema.SOFTWARE_CATEGORIES;
-        String[] cl = new String[cats.length];
-        for (int i = 0; i < cats.length; i++) cl[i] = Schema.componentLabel(cats[i]);
-        Ui.select(this, "版本所属部件", cl, cats, (cat, catLabel) -> {
-            String[] tl = new String[Schema.VERSION_TYPES.length];
-            for (int i = 0; i < tl.length; i++) {
-                tl[i] = Schema.versionTypeLabel(Schema.VERSION_TYPES[i]);
-            }
-            Ui.form(this, "登记新版本 · " + catLabel, new Ui.Field[]{
-                    Ui.Field.of("model", "适用型号", "留空＝通用", ""),
-                    Ui.Field.of("no", "版本号", "如 HMI-3.2.2", ""),
-                    Ui.Field.pick("type", "版本类型", tl, Schema.VERSION_TYPES,
-                            Schema.VT_FIRMWARE),
-                    Ui.Field.area("note", "发布说明", "变更内容", "")
-            }, r -> {
-                String no = r.getOrDefault("no", "").trim();
-                if (no.isEmpty()) {
-                    Ui.toast(this, "版本号不能为空");
-                    return;
-                }
-                org.json.JSONObject p = Draft.put(Draft.put(
-                        Draft.put(Draft.put(Draft.put(Draft.json(), "category", cat),
-                                "model", r.get("model")), "no", no),
-                        "type", r.get("type")), "note", r.get("note"));
-                Draft.action(this, Draft.PAGE_COMPONENT, "version.save", "",
-                        "登记版本 " + catLabel + " · " + no, "无", no, p);
-                render();
-            });
-        });
     }
 
     private void edit(String category, Map<String, String> old) {

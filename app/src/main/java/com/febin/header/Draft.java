@@ -476,9 +476,36 @@ final class Draft {
             return db.setCatalogActive(str(p, "kind"), str(p, "id"), p.optBoolean("active", true));
         }
         if ("version.save".equals(kind)) {
+            AttachmentHelper.Info pkg = info(p, "pkg");
+            if (pkg != null && pkg.path != null && !pkg.path.isEmpty()) {
+                // V15.31：版本包真正上传到服务端文件库（而不是只记本机路径），
+                // 返回的 fileId 存进 software_version.package_path，其它 PDA 可凭 fileId 下载。
+                java.io.File local = new java.io.File(pkg.path);
+                if (!local.exists()) {
+                    lastError = "版本包文件已不存在：" + pkg.name + "\n请重新选择版本包后再提交。";
+                    return false;
+                }
+                pkg.size = local.length();
+                Api.Result up = Api.upload(c, local, pkg.mime, "VERSION_PACKAGE", "",
+                        null, pkg.name, null);
+                if (!up.ok()) {
+                    lastError = "版本包上传失败：" + (up.netError
+                            ? "连不上服务器（" + up.error + "）"
+                            : "http=" + up.http + " code=" + up.code + " " + up.msg)
+                            + "\n文件：" + pkg.name + "（"
+                            + AttachmentHelper.sizeText(local.length()) + "）";
+                    if (up.netError) Api.forgetBase(c);
+                    return false;
+                }
+                pkg.fileId = up.fileId == null ? "" : up.fileId;
+                if (pkg.fileId.isEmpty()) {
+                    lastError = "版本包上传成功但服务端没有返回 fileId，无法登记。";
+                    return false;
+                }
+            }
             return db.saveSoftwareVersion(str(p, "id"), str(p, "category"), str(p, "model"),
                     str(p, "no"), str(p, "type"), str(p, "releaseDate"),
-                    str(p, "note"), str(p, "compatNote"), info(p, "pkg")) != null;
+                    str(p, "note"), str(p, "compatNote"), pkg) != null;
         }
         if ("version.disable".equals(kind) || "version.enable".equals(kind)) {
             return db.setSoftwareVersionStatus(str(p, "versionId"),

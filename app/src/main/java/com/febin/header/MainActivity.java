@@ -354,8 +354,15 @@ public class MainActivity extends Activity {
                 Session.can(Schema.OP_CATALOG_VIEW)
                         ? Ui.tile(this, "标头类型与配件", R.color.brand_pale, R.color.brand,
                         v -> startActivity(Ui.top(this, CatalogActivity.class))) : null,
-                Ui.tile(this, "部件 / 软件版本库", R.color.brand_pale, R.color.brand,
-                        v -> startActivity(Ui.top(this, ComponentActivity.class)))));
+                // V15.31：软件版本库独立出来，只有主管 / 总监能进维护（技术员从部件版本页只读查看）
+                Session.can(Schema.OP_VERSION_MANAGE)
+                        ? Ui.tile(this, "软件版本库", R.color.brand_pale, R.color.brand,
+                        v -> startActivity(Ui.top(this, VersionLibraryActivity.class))) : null));
+        g3.addView(tileRow(
+                (Session.can(Schema.OP_COMPONENT_EDIT) || Session.can(Schema.OP_VERSION_VIEW))
+                        ? Ui.tile(this, "部件版本（选设备）", R.color.brand_pale, R.color.brand,
+                        v -> startActivity(Ui.top(this, ComponentActivity.class))) : null,
+                null));
         screen.body.addView(g3);
 
         // ---------- ④ 账号与系统 ----------
