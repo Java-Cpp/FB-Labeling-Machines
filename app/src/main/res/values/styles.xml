@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_bg</item>
+        <item name="android:textColorPrimary">@color/text_main</item>
+        <item name="android:textColorSecondary">@color/text_sub</item>
+        <item name="android:colorAccent">@color/brand</item>
+    </style>
+
+    <!--
+      日期选择器专用主题（V15.22）：DatePickerDialog 默认走系统的 Material 主题，
+      header 与选中圈是系统 teal 绿（#009688），和 App 的蓝完全不是一套。
+      这里把 accent / primary / 控件激活色都钉到品牌蓝。
+    -->
+    <style name="AppDatePickerTheme" parent="android:style/Theme.Material.Light.Dialog">
+        <item name="android:colorAccent">@color/brand</item>
+        <item name="android:colorPrimary">@color/brand</item>
+        <item name="android:colorPrimaryDark">@color/brand</item>
+        <item name="android:colorControlActivated">@color/brand</item>
+        <item name="android:textColorPrimary">@color/text_main</item>
+    </style>
+</resources>

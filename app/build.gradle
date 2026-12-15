@@ -1,0 +1,37 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.febin.header'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.febin.header'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+}
+
+dependencies {
+    // 唯一外部依赖：ZXing 纯 Java 解码核心（无 AndroidX、无 native so）。
+    // 相机走 Framework Camera2，文件归档走 ContentResolver，界面全部原生 View。
+    implementation 'com.google.zxing:core:3.5.3'
+}

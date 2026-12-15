@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- V11.1：联调后端（ruoyi-header /app/**）需要联网 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+
+    <application
+        android:name=".App"
+        android:allowBackup="true"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="true"
+        android:supportsRtl="true">
+
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".LoginActivity" />
+        <activity android:name=".RegisterActivity" />
+        <activity android:name=".UserManageActivity" />
+        <activity android:name=".CatalogActivity" />
+        <activity android:name=".CatalogListActivity" />
+        <activity android:name=".DeviceRegisterActivity" />
+        <activity android:name=".HandoverActivity" />
+        <activity android:name=".RepairActivity" />
+        <activity android:name=".TicketListActivity" />
+        <activity android:name=".RefreshActivity" />
+        <activity android:name=".RefreshApprovalActivity" />
+        <activity android:name=".ModelPhotoActivity" />
+        <activity android:name=".ModelPhotosActivity" />
+        <activity android:name=".DeviceListActivity" />
+        <activity android:name=".DeviceDetailActivity" />
+        <activity android:name=".ScanActivity">
+            <!-- 从相册 / 聊天工具「打开 / 分享」一张带码的图片，直接进来识别 -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".OrderListActivity" />
+        <activity android:name=".RoleActivity" />
+        <activity android:name=".ScanLookupActivity" />
+        <activity android:name=".ScanLogActivity" />
+        <activity android:name=".TodoCenterActivity" />
+        <activity android:name=".LegacyActivity" />
+        <activity android:name=".ComponentActivity" />
+        <activity android:name=".VersionLibraryActivity" />
+    </application>
+</manifest>

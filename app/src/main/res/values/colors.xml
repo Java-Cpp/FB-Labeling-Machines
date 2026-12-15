@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="window_bg">#F4F6F9</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="text_main">#1B2430</color>
+    <color name="text_sub">#6B7684</color>
+    <color name="brand">#185FA5</color>
+    <color name="brand_pale">#E6F1FB</color>
+    <color name="warn">#BA7517</color>
+    <color name="warn_pale">#FAEEDA</color>
+    <color name="line">#DDE3EA</color>
+    <!-- V10：目录页状态色（启用绿 / 停用灰），只用于小徽标，不抢主色 -->
+    <color name="ok">#2E7D46</color>
+    <color name="ok_pale">#E7F4EC</color>
+    <color name="muted_pale">#EDF0F3</color>
+</resources>
