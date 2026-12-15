@@ -175,10 +175,12 @@ public class ModelPhotoActivity extends Activity {
 
     /** 软删除：把这张图 active 置 0，不删文件；主图被删会自动顺延下一张。 */
     private void wipe(Map<String, String> photo) {
-        Db.get(this).deleteModelPhoto(photo.get("photo_id"));
-        index = 0;
-        Ui.toast(this, "已删除，不再显示（原始文件仍在本机归档里）");
-        render();
+        CloudSync.requireOnline(this, "删除型号图片", () -> {
+            Db.get(this).deleteModelPhoto(photo.get("photo_id"));
+            index = 0;
+            Ui.toast(this, "已删除，不再显示（原始文件仍在本机归档里）");
+            render();
+        });
     }
 
     @Override protected void onActivityResult(int req, int result, Intent data) {
@@ -189,10 +191,12 @@ public class ModelPhotoActivity extends Activity {
             Ui.toast(this, "没有上传型号图片的权限，已记入审计流水");
             return;
         }
-        Db.get(this).addModelPhoto(code, name, info, "");
-        Ui.toast(this, "图片已存到型号 " + code);
-        index = 0;
-        render();
+        CloudSync.requireOnline(this, "上传型号图片", () -> {
+            Db.get(this).addModelPhoto(code, name, info, "");
+            Ui.toast(this, "图片已存到型号 " + code);
+            index = 0;
+            render();
+        });
     }
 
     /** 相机 / 存储运行时授权结果：统一交给 AttachmentHelper 处理。 */

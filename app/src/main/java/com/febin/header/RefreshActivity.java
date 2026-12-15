@@ -90,7 +90,7 @@ public class RefreshActivity extends Activity {
         Ui.form(this, "提交复机申请",
                 new Ui.Field[]{Ui.Field.of("reason", "复机原因",
                         "如 触摸屏已更换，系统刷新后复机", "")},
-                r -> {
+                r -> CloudSync.requireOnline(this, "提交复机申请", () -> {
                     String reason = r.getOrDefault("reason", "");
                     String id = Db.get(this).requestRefresh(deviceId, reason);
                     if (id == null) {
@@ -101,7 +101,7 @@ public class RefreshActivity extends Activity {
                             "已提交给主管 / 总监审批。\n批准后，回到这台机器的档案或扫码页，"
                                     + "点「复机登记」就能直接办了。");
                     finish();
-                });
+                }));
     }
 
     private void build() {
@@ -198,6 +198,10 @@ public class RefreshActivity extends Activity {
     }
 
     private void submit() {
+        CloudSync.requireOnline(this, "复机登记", this::doSubmit);
+    }
+
+    private void doSubmit() {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < checks.length; i++) {
             if (sb.length() > 0) sb.append("；");

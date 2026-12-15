@@ -441,12 +441,12 @@ public class MainActivity extends Activity {
                 new String[]{"交货负责人", "售后负责人"},
                 new String[]{Schema.K_DELIVERY, Schema.K_AFTERSALES},
                 (kind, kl) -> Ui.select(this, "指派给谁 · " + kl, labels, values,
-                        (who, wl) -> {
+                        (who, wl) -> CloudSync.requireOnline(this, "指派负责人", () -> {
                             Db.get(this).assignTask(deviceId, kind, who, "", "");
                             Ui.toast(this, "已指派 " + kl + "：" + who);
                             screen.body.removeAllViews();
                             build();
-                        }));
+                        })));
     }
 
     /** 概览数字：4 列网格，2 行放 8 项；标签 11sp、数字 18sp，比原来两列省一半高度。 */

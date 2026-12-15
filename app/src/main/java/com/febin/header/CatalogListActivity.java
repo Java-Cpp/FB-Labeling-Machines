@@ -560,11 +560,11 @@ public class CatalogListActivity extends Activity {
                             Ui.confirm(this, "删除这张图片？",
                                     "图片会从「" + itemTitle(m) + "」上移除，"
                                             + "点「确定」立即生效，点「取消」不动；条目本身和其它字段不变。",
-                                    () -> {
+                                    () -> CloudSync.requireOnline(this, "删除目录图片", () -> {
                                         boolean done = applyImageNow(m, "");
                                         Ui.toast(this, done ? "图片已删除" : "删除失败，请重试");
                                         renderList();
-                                    });
+                                    }));
                         }
                         pendingId = "";
                     }

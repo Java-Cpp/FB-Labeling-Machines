@@ -116,29 +116,29 @@ public class UserManageActivity extends Activity {
                                 "确定停用「" + name + "」？\n\n"
                                         + "停用后这个账号不能登录，历史记录与审计都保留。\n"
                                         + "点「确定」立即生效，点「取消」不动。",
-                                () -> {
+                                () -> CloudSync.requireOnline(this, "停用账号", () -> {
                                     boolean ok = db.setUserStatus(uid, Schema.U_DISABLED);
                                     Ui.toast(this, ok ? "已停用 " + name : "停用失败：本机没有这个账号");
                                     reload();
-                                });
+                                }));
                     } else if ("enable".equals(val)) {
                         Ui.confirm(this, "启用账号",
                                 "确定重新启用「" + name + "」？\n\n"
                                         + "启用后可以正常登录，角色还是「" + Schema.roleLabel(role) + "」。\n"
                                         + "点「确定」立即生效，点「取消」不动。",
-                                () -> {
+                                () -> CloudSync.requireOnline(this, "启用账号", () -> {
                                     boolean ok = db.setUserStatus(uid, Schema.U_ACTIVE);
                                     Ui.toast(this, ok ? "已启用 " + name : "启用失败：本机没有这个账号");
                                     reload();
-                                });
+                                }));
                     } else if ("rename".equals(val)) {
                         Ui.form(this, "改显示名", new Ui.Field[]{
                                 Ui.Field.of("name", "显示名", "如 周总监", name)
-                        }, r -> {
+                        }, r -> CloudSync.requireOnline(this, "修改显示名", () -> {
                             String err = db.renameUser(uid, r.get("name"));
                             Ui.toast(this, err == null ? "已改名：" + r.get("name") : err);
                             reload();
-                        });
+                        }));
                     } else if ("renameUser".equals(val)) {
                         Ui.form(this, "改登录用户名", new Ui.Field[]{
                                 Ui.Field.of("u", "登录用户名", "3–20 位字母 / 数字", uname)
@@ -148,11 +148,11 @@ public class UserManageActivity extends Activity {
                                     "把「" + name + "」的登录名从「" + uname + "」改成「" + nu + "」？\n\n"
                                             + "改完这个账号要用新用户名登录；如果是你自己，请退出后重新登录。\n"
                                             + "点「确定」立即生效，点「取消」不动。",
-                                    () -> {
+                                    () -> CloudSync.requireOnline(this, "修改登录用户名", () -> {
                                         String err = db.renameUsername(uid, nu);
                                         Ui.toast(this, err == null ? "已改用户名：" + nu : err);
                                         reload();
-                                    });
+                                    }));
                         });
                     } else {
                         final String newRole = "approve".equals(val) ? role : val;
@@ -162,14 +162,14 @@ public class UserManageActivity extends Activity {
                                         + (pending ? "批准后账号立即可登录。\n" : "")
                                         + "权限立即按新角色生效，历史审计不动。\n"
                                         + "点「确定」立即生效，点「取消」不动。",
-                                () -> {
+                                () -> CloudSync.requireOnline(this, "审批账号 / 改角色", () -> {
                                     boolean ok = db.approveUser(uid, newRole);
                                     Ui.toast(this, ok
                                             ? (pending ? "已批准：" : "已改为：")
                                             + name + " · " + Schema.roleLabel(newRole)
                                             : "操作失败：本机没有这个账号");
                                     reload();
-                                });
+                                }));
                     }
                 });
     }

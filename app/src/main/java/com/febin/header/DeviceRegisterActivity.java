@@ -467,7 +467,7 @@ public class DeviceRegisterActivity extends Activity {
         Ui.paramForm(this, "点 5 个大按钮选参数 · 共 "
                         + HeaderModels.combinationCount() + " 种组合",
                 modelFields(), DeviceRegisterActivity::modelPreview,
-                r -> {
+                r -> CloudSync.requireOnline(this, "生成并登记型号", () -> {
                     String[] d = HeaderModels.describe(r);
                     if (d == null) {
                         Ui.toast(this, "参数没选全，未生成型号");
@@ -485,7 +485,7 @@ public class DeviceRegisterActivity extends Activity {
                             : "已生成型号 " + d[0]);
                     // V8：选型成功后跳转到这个型号对应的设备图片（还没上传过就在这里补传）
                     openModelPhoto(d[0], d[1], true);
-                });
+                }));
     }
 
     private void openModelPhoto(String code, String name, boolean uploadNow) {
@@ -609,7 +609,13 @@ public class DeviceRegisterActivity extends Activity {
             Ui.toast(this, "绑定订单必须拍照上传订单照片");
             return;
         }
+        // V15.30：离线只读 —— 登记属于修改，必须先在线
+        CloudSync.requireOnline(this, "登记设备", this::doSubmit);
+    }
+
+    private void doSubmit() {
         Db db = Db.get(this);
+        String no = hasOrder ? vOrder.trim() : "";
         String id = db.registerDeviceV2(iot, iot, typeId,
                 db.buildAccessorySnapshot(accIds), "", vLoc, componentJson(), "");
         if (id == null) {

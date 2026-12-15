@@ -82,11 +82,11 @@ final class CompDialogs {
                 "当前：" + Db.componentText(old) + "\n\n"
                         + "点「确定」立即删除，点「取消」不动。\n"
                         + "记录是软删：变更历史里留一条「已删除」，审计流水可查，不会真的消失。",
-                () -> {
+                () -> CloudSync.requireOnline(a, "删除部件登记", () -> {
                     boolean done = Db.get(a).deleteComponent(deviceId, category);
                     Ui.toast(a, done ? "已删除（历史与审计保留）" : "删除失败，请重试");
                     if (done && after != null) after.run();
-                });
+                }));
     }
 
     private CompDialogs() {}

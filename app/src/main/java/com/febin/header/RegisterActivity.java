@@ -55,25 +55,27 @@ public class RegisterActivity extends Activity {
                 Ui.toast(this, "两次口令不一致");
                 return;
             }
-            String id = db.createUser(u, name.getText().toString().trim(),
-                    Session.hash(p), role);
-            if (id == null) {
-                Ui.toast(this, "账号已存在，请换一个账号");
-                return;
-            }
-            if (Schema.R_PUBLIC.equals(role)) {
-                Map<String, String> created = db.userByName(u);
-                Session.login(this, created);
-                Ui.info(this, "注册成功",
-                        "公开账户已生效，现在进入扫码报修。");
-                startActivity(new Intent(this, MainActivity.class)
-                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK));
-                finish();
-            } else {
-                Ui.info(this, "已提交",
-                        "账号「" + u + "」待总监审批。批准后才可登录。");
-                finish();
-            }
+            CloudSync.requireOnline(this, "提交注册", () -> {
+                String id = db.createUser(u, name.getText().toString().trim(),
+                        Session.hash(p), role);
+                if (id == null) {
+                    Ui.toast(this, "账号已存在，请换一个账号");
+                    return;
+                }
+                if (Schema.R_PUBLIC.equals(role)) {
+                    Map<String, String> created = db.userByName(u);
+                    Session.login(this, created);
+                    Ui.info(this, "注册成功",
+                            "公开账户已生效，现在进入扫码报修。");
+                    startActivity(new Intent(this, MainActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK));
+                    finish();
+                } else {
+                    Ui.info(this, "已提交",
+                            "账号「" + u + "」待总监审批。批准后才可登录。");
+                    finish();
+                }
+            });
         }));
         screen.body.addView(row);
     }

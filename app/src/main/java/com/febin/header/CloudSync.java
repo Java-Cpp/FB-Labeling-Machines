@@ -15,9 +15,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 服务端下行：登录换令牌 + 按 cursor 增量拉取，把服务器台账落进本机库。
  *
  * 为什么还要落本地：现场 PDA 会断网（车间没 WiFi、隧道也会挂），界面不能一断网就白屏。
- * 所以口径是「**服务器为准，本地只当缓存**」：
+ * 所以口径是「**服务器为准，本地只当缓存；离线只读，修改必须在线**」：
  *   - 每次进首页 / 台账，先按 cursor 拉一次增量，拉完再刷界面；
- *   - 断网时界面继续用上一次拉下来的数据，但顶部明说"离线 · 上次同步 12:03"。
+ *   - 断网时界面继续用上一次拉下来的数据（只读），顶部明说"离线 · 上次同步 12:03"；
+ *     任何修改都要先过 {@link #onlineNow(Context)}，离线直接拒绝、不排队写入。
  *
  * 注意：这里**不推送**。本机的写操作仍走各自的事务 + sync_queue，
  * 下行同步只负责"把服务器的事实搬到本机"，不参与业务写入。
@@ -99,6 +100,49 @@ public final class CloudSync {
         }
     }
 
+    /**
+     * 在线校验（V15.30）：修改类操作的唯一前提。
+     *
+     * <p>「在线」= 今天的服务器地址能连上 + 令牌仍然有效（GET /app/auth/ping 返回 code=200）。
+     * 离线（断网 / 地址失效 / 令牌过期）一律返回 false —— 离线只允许查看本机缓存，不能修改。
+     */
+    static boolean onlineNow(Context c) {
+        if (!Api.hasToken(c)) return false;
+        Api.Result r = Api.ping(c);
+        if (r.ok()) return true;
+        if (r.code == 401) Api.clearToken(c);
+        return false;
+    }
+
+    /** 修改前的在线门禁：在线才执行 action；离线弹提示并拒绝（不写本地、不排队）。 */
+    static void requireOnline(final android.app.Activity a, final String what,
+                              final Runnable action) {
+        if (a == null || a.isFinishing()) return;
+        if (!Api.hasToken(a)) {
+            offlineDialog(a, what);
+            return;
+        }
+        new Thread(() -> {
+            final boolean on = onlineNow(a);
+            a.runOnUiThread(() -> {
+                if (a.isFinishing()) return;
+                if (on) action.run();
+                else offlineDialog(a, what);
+            });
+        }, "online-check").start();
+    }
+
+    private static void offlineDialog(android.app.Activity a, String what) {
+        Ui.info(a, "当前离线，不能" + what,
+                "离线状态只允许查看，修改必须先连上服务器。\n\n"
+                        + "请确认：\n"
+                        + "1) 手机网络正常；\n"
+                        + "2) 今天的服务器地址有效（隧道每天换域名）；\n"
+                        + "3) 电脑后端 8080 已启动；\n"
+                        + "4) 登录令牌未过期（过期请回登录页重登）。\n\n"
+                        + "本次操作没有写入本地，也不会排队等联网后补传。");
+    }
+
     private static void note(Context c, boolean ok, String msg) {
         prefs(c).edit()
                 .putBoolean(K_OK, ok)
@@ -125,7 +169,7 @@ public final class CloudSync {
             if (!v.ok()) {
                 String why = v.netError ? "连不上服务器" : v.msg;
                 note(c, false, "服务端登录失败：" + why);
-                return "未连上服务器（" + why + "），先用本机缓存";
+                return "未连上服务器（" + why + "），继续查看本机缓存（离线只读）";
             }
         }
         return pull(c);

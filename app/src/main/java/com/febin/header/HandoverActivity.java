@@ -316,6 +316,12 @@ public class HandoverActivity extends Activity {
             if (p == null) { Ui.toast(this, "签名保存失败，请重签"); return; }
             sigPath = p;
         }
+        // V15.30：离线只读 —— 交接属于修改，必须先在线
+        CloudSync.requireOnline(this, "出货交接", this::doSubmit);
+    }
+
+    private void doSubmit() {
+        Db db = Db.get(this);
         String id = db.saveShipment(deviceId, vReceiver.trim(),
                 vPhone.trim(), vNote.trim(), goods, outbound, sigPath);
         if (id == null) {

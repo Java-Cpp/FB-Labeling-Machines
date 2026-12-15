@@ -2236,11 +2236,11 @@ public class DeviceDetailActivity extends Activity {
         String name = f.get("file_name") == null ? "这条附件" : f.get("file_name");
         Ui.confirm(this, "删除这条附件？",
                 "「" + name + "」会从档案和其它设备上消失；本机原件仍保留，服务端只做删除标记，可追溯。",
-                () -> {
+                () -> CloudSync.requireOnline(this, "删除附件", () -> {
                     Db.get(this).retireDoc(f.get("doc_id"));
                     Ui.toast(this, "已删除（原件保留）");
                     render();
-                });
+                }));
     }
 
     /** 删除还没提交的附件：只动本机暂存与草稿，台账不受影响。 */

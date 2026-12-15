@@ -191,7 +191,16 @@ final class Draft {
                 }
             };
             try {
-                ok = apply(a, Db.get(a), d, prog, ctl);
+                // V15.30：离线只读，修改必须在线。先 ping 服务器确认可达且令牌有效；
+                // 离线直接拒绝，不写本地、不产生 sync_queue 记录（避免离线排队后补传造成覆盖 / ABA）。
+                if (!CloudSync.onlineNow(a)) {
+                    lastError = "当前离线，无法修改（离线只读，不排队写入）。\n\n"
+                            + "请确认手机网络、今天的服务器地址，以及电脑后端 8080 已启动；"
+                            + "改好后重新提交。";
+                    ok = false;
+                } else {
+                    ok = apply(a, Db.get(a), d, prog, ctl);
+                }
             } catch (Exception e) {
                 android.util.Log.e("DraftNow", "提交异常 kind=" + kind + " label=" + label, e);
                 ok = false;
@@ -297,6 +306,11 @@ final class Draft {
         int ok = 0, fail = 0;
         if (!Session.loggedIn()) return new int[]{0, 0};
         Db db = Db.get(c);
+        // V15.30：离线只读 —— 批量提交也必须先在线
+        if (!CloudSync.onlineNow(c)) {
+            lastError = "当前离线，无法提交修改（离线只读，不排队写入）。\n请连上服务器后重试。";
+            return new int[]{0, db.drafts(Session.id(), page).size()};
+        }
         for (Map<String, String> d : db.drafts(Session.id(), page)) {
             boolean done;
             try {

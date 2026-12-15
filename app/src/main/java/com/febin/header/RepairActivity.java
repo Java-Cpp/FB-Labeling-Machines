@@ -188,6 +188,10 @@ public class RepairActivity extends Activity {
             return;
         }
         if (vIssue.trim().isEmpty()) { Ui.toast(this, "请先写一句故障现象"); return; }
+        CloudSync.requireOnline(this, "提交报修", this::doSubmit);
+    }
+
+    private void doSubmit() {
         String no = Db.get(this).createTicketV2(deviceId, issueType, vIssue.trim(),
                 vContact.trim(), vPhone.trim());
         if (no == null) { Ui.toast(this, "提交失败，请重试"); return; }

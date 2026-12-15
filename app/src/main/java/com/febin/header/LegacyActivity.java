@@ -381,6 +381,12 @@ public class LegacyActivity extends Activity {
                             + "请用「扫码调档」查看原档案。");
             return;
         }
+        // V15.30：离线只读 —— 补录属于修改，必须先在线
+        CloudSync.requireOnline(this, "补录存量设备", () -> doSubmit(iot));
+    }
+
+    private void doSubmit(String iot) {
+        Db db = Db.get(this);
         String model = values.getOrDefault("model", "");
         String id = db.registerLegacy(iot,
                 iot, model, model,
@@ -407,6 +413,10 @@ public class LegacyActivity extends Activity {
     // ---------- CSV 批量导入 ----------
 
     private void importCsv(Uri uri) {
+        CloudSync.requireOnline(this, "批量导入旧台账", () -> doImportCsv(uri));
+    }
+
+    private void doImportCsv(Uri uri) {
         try {
             List<String[]> rows = new ArrayList<>();
             try (InputStream in = getContentResolver().openInputStream(uri);
